@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>SETLHARE SEA BUWA - SUPREME FINAL</title>
+    
+    <!-- Gun.js Suite (Instant Sync + Security + AXE) -->
+    <script src="https://cdn.jsdelivr.net/npm/gun/gun.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gun/sea.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gun/axe.js"></script>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        /* APK Hardening & Button Responsiveness */
+        * { 
+            -webkit-tap-highlight-color: transparent; 
+            -webkit-touch-callout: none; 
+            box-sizing: border-box; 
+            touch-action: manipulation; /* Fixes tap delay in APK */
+        }
+        html, body { overscroll-behavior: none; user-select: none; background: #1a1a1a; margin: 0; padding: 0; height: 100%; }
+        body { font-family: 'Segoe UI', sans-serif; overflow-x: hidden; scroll-behavior: smooth; }
+        input, textarea { user-select: text; } 
+
+        .mobile-screen { max-width: 480px; margin: 0 auto; min-height: 100vh; background: #fff; position: relative; display: flex; flex-direction: column; }
+        #video-container { width: 100%; background: #000; aspect-ratio: 16/9; position: sticky; top: 0; z-index: 50; border-bottom: 3px solid #2e7d32; }
+        video { width: 100%; height: 100%; object-fit: cover; }
+        .hidden { display: none !important; }
+        .user-card { border-bottom: 1px solid #f0f0f0; padding: 12px; display: flex; align-items: center; cursor: pointer; }
+        .profile-pic { width: 50px; height: 50px; border-radius: 50%; object-fit: cover; margin-right: 15px; border: 2px solid #2e7d32; background: #eee; flex-shrink: 0; }
+        .status-dot { width: 12px; height: 12px; border-radius: 50%; margin-left: auto; border: 2px solid white; }
+        .online { background: #4caf50; box-shadow: 0 0 5px #4caf50; } 
+        .offline { background: #9e9e9e; }
+        .msg-bubble { max-width: 85%; padding: 10px 14px; border-radius: 18px; margin: 4px 0; font-size: 14px; word-wrap: break-word; line-height: 1.4; }
+        .msg-sent { background: #dcf8c6; align-self: flex-end; border-bottom-right-radius: 2px; }
+        .msg-received { background: #fff; align-self: flex-start; border-bottom-left-radius: 2px; border: 1px solid #ddd; }
+        .recording-active { background: #ef4444 !important; animation: pulse 1.5s infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+        
+        .float-nav { position: fixed; bottom: 85px; right: 20px; display: flex; flex-direction: column; gap: 10px; z-index: 1000; }
+        .nav-btn { width: 45px; height: 45px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; box-shadow: 0 4px 12px rgba(0,0,0,0.3); border: 2px solid white; cursor: pointer; }
+        .btn-up { background: #2e7d32; } .btn-down { background: #1b5e20; } .btn-back { background: #d32f2f; }
+        #console-monitor { font-family: monospace; background: #000; color: #0f0; padding: 10px; font-size: 10px; height: 100px; overflow-y: auto; border: 1px solid #333; }
+    </style>
+</head>
+<body oncontextmenu="return false;">
+
+<div class="mobile-screen" id="app-container">
+    
+    <div class="float-nav">
+        <div class="nav-btn btn-up" onclick="window.scrollTo(0,0)"><i class="fas fa-arrow-up"></i></div>
+        <div class="nav-btn btn-down" onclick="window.scrollTo(0, document.body.scrollHeight)"><i class="fas fa-arrow-down"></i></div>
+        <div id="global-back-btn" class="nav-btn btn-back hidden" onclick="backToMain()"><i class="fas fa-undo"></i></div>
+    </div>
+
+    <!-- Video Feed -->
+    <div id="video-wrapper">
+        <div id="video-container">
+            <!-- loop, autoplay, muted, playsinline ensure it works inside APK Webview -->
+            <video id="global-video" loop playsinline webkit-playsinline autoplay muted></video>
+            <div class="flex justify-between bg-black text-white text-[10px] p-2">
+                <button onclick="toggleVideo()"><i class="fas fa-play"></i> Play/Pause</button>
+                <span id="video-status">TRIBE LIVE FEED</span>
+                <button onclick="toggleMute()"><i class="fas fa-volume-up"></i> Mute</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Auth View -->
+    <div id="view-auth" class="p-8 flex flex-col items-center justify-center flex-grow">
+        <div class="text-green-700 text-8xl mb-2"><i class="fas fa-tree"></i></div>
+        <h1 class="text-2xl font-bold text-green-900 mb-1">SETLHARE</h1>
+        <p class="text-green-600 font-medium mb-8 uppercase tracking-widest text-xs">Sea Buwa • Global Tribe</p>
+        <div class="w-full space-y-4">
+            <input type="text" id="auth-name" placeholder="Full Name" class="w-full border-2 p-3 rounded-xl outline-none">
+            <input type="password" id="auth-email" placeholder="Email / Access ID" class="w-full border-2 p-3 rounded-xl outline-none">
+            <div class="bg-gray-50 border-2 border-dashed p-3 rounded-xl text-center">
+                <label class="cursor-pointer">
+                    <span class="text-xs text-gray-400">Tap to upload Profile Pic</span>
+                    <input type="file" id="auth-pic" accept="image/*" class="hidden">
+                </label>
+            </div>
+            <button onclick="handleAuth()" class="w-full bg-green-700 text-white p-4 rounded-xl font-bold shadow-lg uppercase">Join Tribe</button>
+        </div>
+    </div>
+
+    <!-- User Main View -->
+    <div id="view-main" class="hidden flex-grow flex flex-col">
+        <header class="p-4 bg-green-800 text-white flex justify-between items-center sticky top-0 z-40 shadow">
+            <span class="font-bold text-sm uppercase">Tribe Network</span>
+            <button onclick="logout()" class="text-[10px] bg-red-600 px-3 py-1 rounded-full font-bold">LOGOUT</button>
+        </header>
+        <div class="p-4 flex-grow bg-gray-100">
+            <div class="bg-white p-4 mb-4 rounded-2xl shadow-sm flex items-center justify-between border-b-2 border-green-600">
+                <div class="flex items-center">
+                    <img id="my-profile-pic" class="w-10 h-10 rounded-full border-2 border-green-700 object-cover mr-2 bg-gray-200">
+                    <p class="font-bold text-xs text-green-900" id="my-profile-name"></p>
+                </div>
+                <label class="bg-green-700 text-white text-[9px] px-3 py-2 rounded-full font-bold cursor-pointer">
+                    UPDATE <input type="file" id="change-pic-input" accept="image/*" class="hidden" onchange="updateMyProfilePic()">
+                </label>
+            </div>
+            <input type="text" id="user-search" oninput="renderUserLists()" placeholder="Search members..." class="w-full p-3 rounded-xl shadow-sm text-sm outline-none mb-4">
+            <a id="ad-link-btn" href="#" target="_blank" class="block w-full bg-blue-600 text-white text-center p-4 rounded-xl font-bold mb-6 shadow-md uppercase text-xs">Advertise with us</a>
+            <div id="user-list" class="bg-white rounded-2xl shadow-sm overflow-hidden mb-20"></div>
+        </div>
+    </div>
+
+    <!-- Admin Panel -->
+    <div id="view-admin" class="hidden flex-grow flex flex-col bg-slate-900 text-white overflow-y-auto pb-20">
+        <header class="p-4 bg-black flex justify-between items-center border-b border-green-500 shadow-lg">
+            <span class="font-bold text-green-500 text-xs uppercase">Supreme Admin Control</span>
+            <button onclick="logout()" class="text-xs bg-red-600 px-3 py-1 rounded">EXIT</button>
+        </header>
+        <div class="p-4 space-y-4">
+            <div class="bg-slate-800 p-4 rounded-xl border border-blue-500 shadow-xl">
+                <h4 class="text-xs font-bold text-blue-400 mb-2 uppercase italic">Admin Broadcast</h4>
+                <textarea id="broadcast-msg" placeholder="Send to everyone..." class="w-full text-black p-2 text-sm rounded mb-2 h-16"></textarea>
+                <button onclick="broadcastToAll()" class="w-full bg-blue-600 py-2 rounded text-sm font-bold uppercase">Push Message</button>
+            </div>
+            <div class="bg-slate-800 p-4 rounded-xl border border-slate-700 shadow-lg">
+                <h4 class="text-xs font-bold text-green-400 mb-2 uppercase underline">Sync Video Broadcast</h4>
+                <label class="block w-full bg-slate-700 p-2 rounded text-center cursor-pointer mb-2">
+                    <span class="text-[10px] text-slate-300">Choose Video File</span>
+                    <input type="file" id="admin-video-upload" accept="video/mp4" class="hidden">
+                </label>
+                <button onclick="uploadVideo()" class="w-full bg-green-600 py-2 rounded text-sm font-bold uppercase">Update Feed</button>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <div class="bg-slate-800 p-3 rounded-xl border border-slate-700">
+                    <input type="text" id="new-admin-user" placeholder="Admin User" class="w-full text-black p-1 text-[10px] mb-1 outline-none">
+                    <input type="text" id="new-admin-pass" placeholder="Admin Pass" class="w-full text-black p-1 text-[10px] mb-1 outline-none">
+                    <button onclick="updateAdmin()" class="bg-orange-600 w-full text-[10px] py-1 rounded font-bold uppercase">Save Access</button>
+                </div>
+                <div class="bg-slate-800 p-3 rounded-xl border border-slate-700">
+                    <input type="text" id="new-ad-link" placeholder="Ad Link URL" class="w-full text-black p-1 text-[10px] mb-1 outline-none">
+                    <button onclick="updateAdLink()" class="bg-blue-600 w-full text-[10px] py-1 rounded font-bold uppercase">Save Link</button>
+                </div>
+            </div>
+            <h4 class="text-xs font-bold text-green-400 mt-4 uppercase">Hybrid Peer Monitor</h4>
+            <div id="console-monitor" class="rounded shadow-inner"></div>
+            <input type="text" id="admin-search" oninput="renderUserLists()" placeholder="Search Database..." class="w-full p-2 rounded bg-slate-700 text-xs text-white outline-none">
+            <div id="admin-user-list" class="space-y-2 mb-10"></div>
+        </div>
+    </div>
+
+    <!-- Chat View -->
+    <div id="view-chat" class="hidden fixed inset-0 bg-gray-100 z-[100] flex flex-col">
+        <header class="p-4 bg-green-800 text-white flex items-center justify-between shadow-lg">
+            <div class="flex items-center">
+                <button onclick="backToMain()" class="mr-4 p-2 bg-green-900 rounded text-xs font-bold uppercase">Back</button>
+                <div id="chat-header-name" class="font-bold text-sm">Chat</div>
+            </div>
+            <button onclick="reportCurrentPartner()" class="text-red-300 text-[10px] font-bold uppercase">Report</button>
+        </header>
+        <div id="chat-messages" class="flex-grow p-4 overflow-y-auto flex flex-col"></div>
+        <div class="p-3 bg-white border-t flex flex-col gap-2">
+            <div class="flex items-center gap-2">
+                <label class="bg-gray-200 text-gray-700 w-10 h-10 rounded-full flex items-center justify-center cursor-pointer shadow">
+                    <i class="fas fa-plus"></i>
+                    <input type="file" id="chat-media-input" accept="image/*,video/*" class="hidden" onchange="sendMediaMessage()">
+                </label>
+                <button id="record-btn" 
+                    onmousedown="startRecording()" onmouseup="stopRecording()" 
+                    ontouchstart="startRecording()" ontouchend="stopRecording()" 
+                    class="bg-blue-600 text-white w-10 h-10 rounded-full flex items-center justify-center shadow">
+                    <i class="fas fa-microphone"></i>
+                </button>
+                <input type="text" id="chat-input" class="flex-grow bg-gray-100 rounded-full px-4 py-2 outline-none border" placeholder="Message...">
+                <button onclick="sendMessage()" class="bg-green-600 text-white w-10 h-10 rounded-full flex items-center justify-center shadow">
+                    <i class="fas fa-paper-plane"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- MILLISECOND HYBRID ENGINE ---
+    const gun = Gun({ 
+        peers: [
+            'https://gun-manhattan.herokuapp.com/gun', 
+            'https://peer.wall.org:443/gun',
+            'https://gun-us.herokuapp.com/gun',
+            'https://gundb-relay.herokuapp.com/gun'
+        ],
+        localStorage: true,
+        radisk: true 
+    });
+    
+    const db = gun.get('ssb_supreme_apk_hardened_v1'); 
+    const usersNode = db.get('users');
+    const settingsNode = db.get('settings_restricted');
+    const reportsNode = db.get('reports');
+    const logsNode = db.get('activity_logs');
+    const defaultPic = "https://www.w3schools.com/howto/img_avatar.png";
+
+    let currentUser = JSON.parse(localStorage.getItem('ssb_session_v9')) || null;
+    let isAdmin = false;
+    let activeChatPartner = null;
+    let allUsersCache = {};
+    let activeChatListener = null;
+    let mediaRecorder;
+    let audioChunks = [];
+
+    async function requestPermissions() {
+        try { await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { console.log("Mic requested"); }
+    }
+
+    function init() {
+        syncGlobalSettings();
+        if (currentUser) {
+            if (currentUser.isAdmin) {
+                isAdmin = true; showView('view-admin'); startSync();
+                sendActivityLog("Admin Access Verified.");
+            } else {
+                usersNode.get(currentUser.id).on(data => {
+                    if (!data || data.isBlocked) { logout(); if(data?.isBlocked) alert("Blocked Account."); }
+                    else {
+                        document.getElementById('my-profile-pic').src = data.pic || defaultPic;
+                        document.getElementById('my-profile-name').innerText = data.name;
+                    }
+                });
+                showView('view-main'); startSync();
+                sendActivityLog(`${currentUser.name} synced to tribe.`);
+            }
+        } else { showView('view-auth'); }
+        
+        // Force play loop for APK broadcast
+        setInterval(() => {
+            const v = document.getElementById('global-video');
+            if (v && v.paused && v.src) v.play().catch(()=>{});
+        }, 3000);
+    }
+
+    function showView(id) {
+        ['view-auth', 'view-main', 'view-admin', 'view-chat'].forEach(v => document.getElementById(v).classList.add('hidden'));
+        document.getElementById(id).classList.remove('hidden');
+        document.getElementById('global-back-btn').classList.toggle('hidden', id !== 'view-chat');
+    }
+
+    function sendActivityLog(msg) {
+        logsNode.set({ text: msg, time: Date.now() });
+    }
+
+    async function handleAuth() {
+        const name = document.getElementById('auth-name').value.trim();
+        const cred = document.getElementById('auth-email').value.trim();
+        const picFile = document.getElementById('auth-pic').files[0];
+        if(!name || !cred) return alert("Fill all fields");
+        await requestPermissions();
+        settingsNode.get('admin_creds').once(async (admin) => {
+            const aU = admin?.user || 'admin'; const aP = admin?.pass || '1234';
+            if (name === aU && cred === aP) {
+                currentUser = { name: 'Admin', isAdmin: true, id: 'admin' }; saveAndGo(currentUser);
+            } else {
+                const userId = cred.replace(/[^a-zA-Z0-9]/g, '_');
+                usersNode.get(userId).once(async (existing) => {
+                    if (existing && existing.isBlocked) return alert("Blocked Account");
+                    let pic = existing?.pic || defaultPic;
+                    if(picFile) pic = await toBase64(picFile);
+                    currentUser = { id: userId, name, email: cred, pic, status: 'online', isAdmin: false, isBlocked: false };
+                    usersNode.get(userId).put(currentUser); // Permanent Hybrid Store
+                    sendActivityLog(`New connection: ${name}`);
+                    saveAndGo(currentUser);
+                });
+            }
+        });
+    }
+
+    async function updateMyProfilePic() {
+        const file = document.getElementById('change-pic-input').files[0];
+        if(!file) return;
+        const b64 = await toBase64(file);
+        usersNode.get(currentUser.id).get('pic').put(b64);
+        currentUser.pic = b64; localStorage.setItem('ssb_session_v9', JSON.stringify(currentUser));
+        sendActivityLog(`${currentUser.name} updated photo.`);
+    }
+
+    function saveAndGo(u) { localStorage.setItem('ssb_session_v9', JSON.stringify(u)); location.reload(); }
+    function logout() { localStorage.removeItem('ssb_session_v9'); location.reload(); }
+
+    function startSync() {
+        usersNode.map().on((data, id) => {
+            if (data && data.name) { allUsersCache[id] = data; renderUserLists(); }
+            else { delete allUsersCache[id]; renderUserLists(); }
+        });
+        if (isAdmin) {
+            reportsNode.map().on(r => r && logMonitor(`REPORT: [${r.reportedName}] - ${r.reason}`));
+            logsNode.map().on(log => { if(log && log.text) logMonitor(log.text); });
+        }
+    }
+
+    function syncGlobalSettings() {
+        settingsNode.get('video_blob').on(d => { 
+            if (d && d.src) {
+                const v = document.getElementById('global-video');
+                if(v.src !== d.src) { v.src = d.src; v.load(); v.play().catch(e => {}); }
+            } 
+        });
+        settingsNode.get('ad_link').on(l => { if (l) document.getElementById('ad-link-btn').href = l; });
+    }
+
+    function startChat(partner) {
+        activeChatPartner = partner; showView('view-chat');
+        document.getElementById('chat-header-name').innerText = partner.name;
+        const cid = (isAdmin || partner.id === 'admin') ? `admin_${isAdmin ? partner.id : currentUser.id}` : [currentUser.id, partner.id].sort().join('_');
+        const box = document.getElementById('chat-messages'); box.innerHTML = '';
+        if (activeChatListener) activeChatListener.off();
+
+        activeChatListener = db.get('chats').get(cid).map().on((m, id) => {
+            if(!m || !m.content || document.getElementById(`msg-${id}`)) return;
+            const isMe = m.sender === (isAdmin ? 'admin' : currentUser.id);
+            const div = document.createElement('div'); div.id = `msg-${id}`;
+            div.className = `msg-bubble ${isMe ? 'msg-sent' : 'msg-received'}`;
+            if(m.type === 'audio'){
+                const au = document.createElement('audio'); au.src = m.content; au.controls = true; au.className="w-44 h-10 mt-1"; div.appendChild(au);
+            } else if(m.type === 'image'){
+                const img = document.createElement('img'); img.src = m.content; img.className="max-w-full rounded-lg shadow"; div.appendChild(img);
+            } else if(m.type === 'video'){
+                const vid = document.createElement('video'); vid.src = m.content; vid.controls = true; vid.className="max-w-full rounded-lg shadow"; div.appendChild(vid);
+            } else { div.innerText = m.content; }
+            box.appendChild(div); box.scrollTop = box.scrollHeight;
+        });
+    }
+
+    function sendMsg(type, content) {
+        const cid = (isAdmin || activeChatPartner.id === 'admin') ? `admin_${isAdmin ? activeChatPartner.id : currentUser.id}` : [currentUser.id, activeChatPartner.id].sort().join('_');
+        db.get('chats').get(cid).set({ type, content, sender: isAdmin ? 'admin' : currentUser.id, time: Date.now() });
+        sendActivityLog(`Instant ${type} sent.`);
+    }
+
+    async function sendMediaMessage() {
+        const f = document.getElementById('chat-media-input').files[0];
+        if(!f) return;
+        const b64 = await toBase64(f);
+        sendMsg(f.type.startsWith('image/') ? 'image' : 'video', b64);
+    }
+
+    function sendMessage() { const i = document.getElementById('chat-input'); if(i.value) { sendMsg('text', i.value); i.value = ''; } }
+
+    async function startRecording() {
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            mediaRecorder = new MediaRecorder(stream); audioChunks = [];
+            mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+            mediaRecorder.onstop = async () => {
+                const b64 = await toBase64(new Blob(audioChunks, { type: 'audio/webm' }));
+                sendMsg('audio', b64); stream.getTracks().forEach(t => t.stop());
+            };
+            mediaRecorder.start(); document.getElementById('record-btn').classList.add('recording-active');
+        } catch (err) { alert("Mic Permission Denied"); }
+    }
+    function stopRecording() { if (mediaRecorder?.state !== 'inactive') { mediaRecorder.stop(); document.getElementById('record-btn').classList.remove('recording-active'); } }
+
+    // --- PERMANENT STORAGE ACTIONS ---
+    function updateAdmin() { if(isAdmin) { const u = document.getElementById('new-admin-user').value; const p = document.getElementById('new-admin-pass').value; if(u && p) { settingsNode.get('admin_creds').put({user:u, pass:p}); sendActivityLog("ADMIN: Auth creds saved."); } } }
+    function updateAdLink() { if(isAdmin) { const l = document.getElementById('new-ad-link').value; if(l) { settingsNode.get('ad_link').put(l); sendActivityLog("ADMIN: Ad link saved."); } } }
+    function toggleBlock(uid, s) { if(isAdmin) { usersNode.get(uid).get('isBlocked').put(s); sendActivityLog(`ADMIN: Member ${uid} blocked: ${s}`); } }
+    function deleteUser(uid) { if(isAdmin && confirm("Erase Member?")) { usersNode.get(uid).put(null); sendActivityLog(`ADMIN: Deleted user ${uid}`); } }
+    
+    function broadcastToAll() {
+        const m = document.getElementById('broadcast-msg').value; if(!m || !isAdmin) return;
+        Object.keys(allUsersCache).forEach(uid => { if(uid!=='admin') db.get('chats').get(`admin_${uid}`).set({type:'text', content: "📢 ADMIN: "+m, sender:'admin', time:Date.now()}); });
+        document.getElementById('broadcast-msg').value = ''; alert("Broadcast Sent");
+        sendActivityLog("ADMIN: Global broadcast dispatched.");
+    }
+    
+    async function uploadVideo() { 
+        const f = document.getElementById('admin-video-upload').files[0]; 
+        if(f && isAdmin){ 
+            const b64 = await toBase64(f); 
+            settingsNode.get('video_blob').put({src:b64}); // Permanent Hybrid Store
+            alert("Broadcast Feed Updated!"); 
+            sendActivityLog("ADMIN: New global broadcast pushed.");
+        } 
+    }
+
+    function renderUserLists() {
+        const uList = document.getElementById('user-list'); const aList = document.getElementById('admin-user-list');
+        const uQ = document.getElementById('user-search').value.toLowerCase(); const aQ = document.getElementById('admin-search').value.toLowerCase();
+        if (uList) uList.innerHTML = ''; if (aList) aList.innerHTML = '';
+        if (!isAdmin && uList && !uQ) {
+            const adminCard = document.createElement('div'); adminCard.className = "user-card bg-green-50 border-l-4 border-green-800";
+            adminCard.onclick = () => startChat({ id: 'admin', name: 'TRIBE ADMIN' });
+            adminCard.innerHTML = `<div class="profile-pic flex items-center justify-center bg-green-800 text-white shadow"><i class="fas fa-user-shield"></i></div><div class="font-bold">TRIBE ADMIN</div>`;
+            uList.appendChild(adminCard);
+        }
+        Object.values(allUsersCache).forEach(u => {
+            if (!u || !u.name || u.id === 'admin' || u.id === currentUser?.id) return;
+            const match = u.name.toLowerCase().includes(isAdmin?aQ:uQ) || u.email.toLowerCase().includes(isAdmin?aQ:uQ);
+            if (!match) return;
+            if (uList && !u.isBlocked) {
+                const card = document.createElement('div'); card.className = "user-card"; card.onclick = () => startChat(u);
+                card.innerHTML = `<img src="${u.pic || defaultPic}" class="profile-pic shadow"><div><p class="font-bold text-xs uppercase">${u.name}</p></div><div class="status-dot ${u.status === 'online' ? 'online' : 'offline'}"></div>`;
+                uList.appendChild(card);
+            }
+            if (aList) {
+                const div = document.createElement('div'); div.className = `p-3 bg-slate-800 rounded border border-slate-700 flex justify-between items-center ${u.isBlocked ? 'border-red-600 bg-red-900/10' : ''}`;
+                div.innerHTML = `<div class="flex items-center"><img src="${u.pic || defaultPic}" class="w-8 h-8 rounded-full mr-2 border"><div><p class="font-bold text-xs">${u.name}</p><p class="text-[8px] opacity-50 uppercase">${u.email}</p></div></div>
+                    <div class="flex gap-1"><button onclick="startChat(allUsersCache['${u.id}'])" class="bg-blue-600 p-1 px-2 rounded text-[8px] uppercase font-bold">Chat</button><button onclick="toggleBlock('${u.id}', ${!u.isBlocked})" class="${u.isBlocked?'bg-green-600':'bg-orange-600'} p-1 px-2 rounded text-[8px] uppercase font-bold">${u.isBlocked?'Unblock':'Block'}</button><button onclick="deleteUser('${u.id}')" class="bg-red-600 p-1 px-2 rounded text-[8px] uppercase font-bold">Del</button></div>`;
+                aList.appendChild(div);
+            }
+        });
+    }
+
+    function toBase64(f) { return new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(f); }); }
+    function toggleVideo() { const v = document.getElementById('global-video'); v.paused ? v.play() : v.pause(); }
+    function toggleMute() { const v = document.getElementById('global-video'); v.muted = !v.muted; }
+    function backToMain() { showView(isAdmin ? 'view-admin' : 'view-main'); }
+    function logMonitor(m) { const mon = document.getElementById('console-monitor'); if (mon) mon.innerHTML = `<div>> ${m}</div>` + mon.innerHTML; }
+    function reportCurrentPartner() { const r = prompt("Reason?"); if (r) reportsNode.set({ reporterName: currentUser.name, reportedName: activeChatPartner.name, reason: r, time: Date.now() }); }
+
+    setInterval(() => { if (currentUser && !currentUser.isAdmin) usersNode.get(currentUser.id).get('status').put('online'); }, 10000);
+    init();
+</script>
+</body>
+</html>```
